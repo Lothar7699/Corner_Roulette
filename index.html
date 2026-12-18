@@ -456,7 +456,7 @@ canvas#wheelCanvas{transform-origin:50% 50%}
     <div class="ed-actions" style="margin-top:10px"><button class="btn" id="stReset" type="button">Azzera statistiche</button></div>
 
     <div class="ed-sec">Caselle e probabilità</div>
-    <p style="margin-top:0">Ogni riga è una casella, in ordine sulla ruota. L’etichetta corta compare sulla ruota (max 18 caratteri), il testo completo sulla carta del risultato. La probabilità è in percentuale: il totale deve fare esattamente 100%. Sono le frequenze reali di uscita (non cambiano con le uscite precedenti). Il jackpot è un bonus speciale (uno solo). Dopo la casella GIOCO il giro successivo è sempre un bonus.</p>
+    <p style="margin-top:0">Ogni riga è una casella, in ordine sulla ruota. L’etichetta corta compare sulla ruota (max 18 caratteri), il testo completo sulla carta del risultato. La probabilità è in percentuale: il totale deve fare esattamente 100%. Ogni 300 giri ogni casella esce esattamente 300 × probabilità volte (mazzo di carte; il jackpot almeno una). Se salvi modifiche, il mazzo riparte da capo.</p>
     <div class="ed-row p ed-head"><span></span><span>Tipo</span><span>Etichetta ruota</span><span>Testo completo</span><span>Prob. %</span><span>Jackpot</span></div>
     <div id="edRows"></div>
     <div class="ed-actions">
@@ -473,55 +473,40 @@ canvas#wheelCanvas{transform-origin:50% 50%}
 <script>
 (function(){
 const DEFAULT_SLICES = [
-  {t:"m", s:"PA-PA-RAZZI", f:"Ci spiace perchè avrai una foto con Seba nella tua galleria. Fatevi un selfie e pubblicalo su instagram", p:5.3},
-  {t:"b", s:"SHOT OFFERTO!", f:"Seba ti deve uno shottino!", p:8.5},
-  {t:"m", s:"PENITENZA", f:"Confessa un tuo segreto stupido al barista", p:5.3},
-  {t:"b", s:"METÀ PREZZO", f:"50% di sconto sulla prossima consumazione. ORDINA ORA", p:8.5},
-  {t:"m", s:"GIOCO", f:"Sasso -carta- forbice con un barista. Se vinci, puoi rigirare.", p:9.5, fb:true},
-  {t:"b", s:"2 X 1", f:"Prendi 2, paghi 1🥵", p:8.5},
-  {t:"m", s:"BABY MODE", f:"Ti offriamo un bicchiere di acqua. L'idratazione è importante❤️", p:9.5},
-  {t:"b", s:"CIBO", f:"Avevi fame? Arriva una focaccina🥋", p:4.7917},
-  {t:"m", s:"SCEGLIE IL BARISTA", f:"per una volta il tuo drink lo sceglie il barista, spiazze.", p:5.3},
-  {t:"b", s:"VIP PASS", f:"Ti offriamo un drink a tua scelta.", p:4.7917},
-  {t:"m", s:"BRINDISI", f:"In piedi: fai un brindisi ad alta voce con tutti i tuoi amici", p:9.5},
-  {t:"b", s:"SNACK ATTACK", f:"Hai uno snack da condividere con i tuoi amici ❤️", p:4.7917},
-  {t:"m", s:"NOT TODAY", f:"La fortuna si è presa una pausa, nessun premio.", p:5.3},
+  {t:"m", s:"PA-PA-RAZZI", f:"Ci spiace perchè avrai una foto con Seba nella tua galleria. Fatevi un selfie e pubblicalo su instagram", p:4},
+  {t:"b", s:"SHOT OFFERTO!", f:"Seba ti deve uno shottino!", p:13.3333},
+  {t:"m", s:"PENITENZA", f:"Confessa un tuo segreto stupido al barista", p:6.3333},
+  {t:"b", s:"METÀ PREZZO", f:"50% di sconto sulla prossima consumazione. ORDINA ORA", p:11.6667},
+  {t:"m", s:"GIOCO", f:"Sasso -carta- forbice con un barista. Se vinci, puoi rigirare.", p:4.3333, fb:true},
+  {t:"b", s:"2 X 1", f:"Prendi 2, paghi 1🥵", p:6.6667},
+  {t:"m", s:"BABY MODE", f:"Ti offriamo un bicchiere di acqua. L'idratazione è importante❤️", p:5.6667},
+  {t:"b", s:"CIBO", f:"Avevi fame? Arriva una focaccina🥋", p:10},
+  {t:"m", s:"SCEGLIE IL BARISTA", f:"per una volta il tuo drink lo sceglie il barista, spiazze.", p:7.3333},
+  {t:"b", s:"VIP PASS", f:"Ti offriamo un drink a tua scelta.", p:4.6667},
+  {t:"m", s:"BRINDISI", f:"In piedi: fai un brindisi ad alta voce con tutti i tuoi amici", p:5},
+  {t:"b", s:"SNACK ATTACK", f:"Hai uno snack da condividere con i tuoi amici ❤️", p:7.3333},
+  {t:"m", s:"NOT TODAY", f:"La fortuna si è presa una pausa, nessun premio.", p:4},
   {t:"b", s:"JACKPOT", f:"Puoi scegliere i tuoi 3 drink preferiti . Offriamo noi🤯", j:true, p:0.3333},
-  {t:"m", s:"VECCHI RICORDI", f:"il barista deve scrivere un messaggio ad un tuo ex🙂", p:5.3},
-  {t:"b", s:"IL REGALO DI DAVE", f:"L'unico limite è la sua fantasia, lascialo creare.", p:4.7916}
+  {t:"m", s:"VECCHI RICORDI", f:"il barista deve scrivere un messaggio ad un tuo ex🙂", p:3.3334},
+  {t:"b", s:"IL REGALO DI DAVE", f:"L'unico limite è la sua fantasia, lascialo creare.", p:6}
 ];
-/*SIM-BEGIN*/
-/* Le probabilità delle caselle (in %) sono le frequenze reali di uscita nel lungo periodo (totale sempre 100%).
-   Bonus 45% (jackpot 0,3333% = 1 giro su 300), malus 55%. Dopo una casella con regola "poi bonus" (GIOCO) il giro
-   successivo è sempre un bonus: per mantenere le frequenze reali richieste, i pesi dell'estrazione "libera" vengono
-   ricalcolati (vedi drawWeights). */
-const P_MALUS_TOT = 55, P_BONUS_TOT = 45, P_JACKPOT = 0.3333;
-function assignDefaultProbs(arr){
-  const ref = new Map(DEFAULT_SLICES.map(x=>[x.s,x]));
-  if(arr.length===DEFAULT_SLICES.length && arr.every(x=>ref.has(x.s) && ref.get(x.s).t===x.t)){
-    arr.forEach(x=>{ const d = ref.get(x.s); x.p = d.p; x.j = !!d.j; x.fb = !!d.fb; });
-    return arr;
-  }
-  const bi = arr.map((x,i)=>x.t==="b"?i:-1).filter(i=>i>=0);
-  let j = arr.findIndex(x=>x.j && x.t==="b");
-  if(j<0 && bi.length>1) j = arr.findIndex(x=>x.t==="b" && x.s==="JACKPOT");
-  if(j<0 && bi.length>1) j = bi[0];
-  arr.forEach((x,i)=>{ x.j = (i===j); });
-  const nM = arr.filter(x=>x.t==="m").length, nB = bi.length, r4 = v=>Math.round(v*1e4)/1e4;
-  arr.forEach((x,i)=>{
-    if(x.t==="m") x.p = nM ? r4(P_MALUS_TOT/nM) : 0;
-    else if(i===j) x.p = P_JACKPOT;
-    else x.p = r4((P_BONUS_TOT-(j>=0?P_JACKPOT:0))/(nB-(j>=0?1:0)));
-  });
-  return arr;
-}
-/* numero casuale uniforme in [0,1) a 53 bit, da crypto */
+/* ---------- PROBABILITÀ (nuova logica, 18/12/2026) ----------
+   MAZZO da 300 carte, una carta per ogni uscita: ogni casella ha 300 × probabilità carte (jackpot almeno 1).
+   Default: bonus 180 (SHOT 40, METÀ PREZZO 35, CIBO 30, SNACK 22, 2X1 20, DAVE 18, VIP 14, JACKPOT 1),
+   malus 120 (SCEGLIE IL BARISTA 22, PENITENZA 19, BABY MODE 17, BRINDISI 15, GIOCO 13, PA-PA-RAZZI 12, NOT TODAY 12,
+   VECCHI RICORDI 10). Ogni giro normale pesca una carta a caso tra quelle rimaste, senza rimetterla: al 300° giro ogni
+   casella è uscita esattamente il suo numero di volte; poi si prepara un mazzo nuovo. Se cambiano le caselle o le
+   probabilità in Impostazioni, il mazzo riparte da capo. I giri in penalità sono fuori dal mazzo e non consumano carte.
+   Penalità invisibile: se si gira entro 10 s dalla fine dell'animazione precedente, quel giro ha malus 95%, bonus 5%,
+   jackpot 0%. Vale solo per quel giro: passati 10 s si torna alle probabilità normali. Il giro dopo GIOCO non è mai penalizzato.
+   Lo stato (ciclo e ora dell'ultimo giro) è in localStorage e non si azzera con "Azzera statistiche" né con CFG_VER. */
+const PENALTY_MS = 10000, PEN_MALUS = 95, CYCLE_LEN = 300;
+const DECK_KEY = "corner-roulette-deck-v2", LASTEND_KEY = "corner-roulette-lastend-v1";
 function rand53(){
   const a = new Uint32Array(2);
   (typeof crypto!=="undefined"?crypto:globalThis.crypto).getRandomValues(a);
   return ((a[0]>>>5)*67108864 + (a[1]>>>6)) / 9007199254740992;
 }
-/* estrazione ponderata: restituisce l'indice della casella; i pesi vengono sempre normalizzati */
 function pickWeighted(p, u){
   let tot = 0; for(const x of p) tot += (x>0?x:0);
   if(!(tot>0)) return Math.floor(u*p.length);
@@ -529,24 +514,45 @@ function pickWeighted(p, u){
   for(let i=0;i<p.length;i++){ if(p[i]>0){ last = i; c += p[i]; if(t<c) return i; } }
   return last;
 }
-/* Pesi di estrazione per il prossimo giro, dato l'indice della casella uscita al giro precedente (prev, -1 = nessuna).
-   E = frequenze reali volute (probabilità impostate). G = frequenza totale delle caselle "poi bonus" (GIOCO).
-   - dopo una casella "poi bonus": si estrae solo tra i bonus, in proporzione alle loro probabilità;
-   - altrimenti: malus con peso E/(1-G), bonus con peso E*B/EB, dove B = 1 - EM/(1-G).
-   Così, sommando i due casi, le frequenze reali risultano esattamente E (bonus 45%, malus 55%, jackpot 1 su 300). */
-function drawWeights(sl, prev){
-  const e = sl.map(x=>x.p>0?x.p:0), tot = e.reduce((a,b)=>a+b,0) || 1;
-  const E = e.map(x=>x/tot);
-  const EB = sl.reduce((a,x,i)=>a+(x.t==="b"?E[i]:0),0), EM = 1-EB;
-  const G = sl.reduce((a,x,i)=>a+(x.fb&&x.t==="m"?E[i]:0),0);
-  if(!(G>0 && EB>G)) return E;                       // regola non attiva o non realizzabile: estrazione semplice
-  if(prev>=0 && sl[prev] && sl[prev].fb && sl[prev].t==="m") return E.map((x,i)=>sl[i].t==="b"?x:0);
-  const B = 1 - EM/(1-G);
-  return E.map((x,i)=> sl[i].t==="b" ? x*B/EB : x/(1-G));
+function weightsFor(sl, penalty, jpDone){
+  const w = sl.map(x=> x.p>0 ? x.p : 0);
+  const isJ = i => sl[i].t==="b" && !!sl[i].j;
+  const sumM = w.reduce((a,x,i)=>a+(sl[i].t==="m"?x:0),0);
+  const sumB = w.reduce((a,x,i)=>a+(sl[i].t==="b"&&!isJ(i)?x:0),0);
+  const sumJ = w.reduce((a,x,i)=>a+(isJ(i)?x:0),0);
+  if(penalty) return w.map((x,i)=> isJ(i) ? 0 : sl[i].t==="m" ? (sumM ? x*PEN_MALUS/sumM : 0) : (sumB ? x*(100-PEN_MALUS)/sumB : 0));
+  if(jpDone)  return w.map((x,i)=> isJ(i) ? 0 : (sl[i].t==="b" && sumB) ? x*(sumB+sumJ)/sumB : x);
+  return w;
 }
-/*SIM-END*/
+function loadDeck(){ try{ const v = JSON.parse(localStorage.getItem(DECK_KEY)); if(v && typeof v.sig==="string" && Array.isArray(v.n) && v.n.every(x=>Number.isInteger(x) && x>=0)) return v; }catch(e){} return null; }
+function saveDeck(d){ try{ localStorage.setItem(DECK_KEY, JSON.stringify(d)); }catch(e){} }
+function deckSig(sl){ return sl.map(x=>x.t+":"+x.s+":"+x.p).join("|"); }
+function deckCounts(sl){
+  const w = sl.map(x=> x.p>0 ? x.p : 0), tot = w.reduce((a,b)=>a+b,0) || 1;
+  const raw = w.map(x=> CYCLE_LEN*x/tot), n = raw.map(Math.floor);
+  sl.forEach((x,i)=>{ if(x.t==="b" && x.j && w[i]>0 && n[i]<1) n[i] = 1; });   // il jackpot ha sempre almeno una carta
+  let left = CYCLE_LEN - n.reduce((a,b)=>a+b,0);
+  const order = raw.map((x,i)=>i).sort((a,b)=>(raw[b]-n[b])-(raw[a]-n[a]));
+  for(let k=0; left>0 && k<order.length*2; k++){ const i = order[k%order.length]; if(w[i]>0){ n[i]++; left--; } }
+  return n;
+}
+function loadLastEnd(){ try{ const v = JSON.parse(localStorage.getItem(LASTEND_KEY)); if(v && isFinite(v.t)) return v; }catch(e){} return {t:0, free:false}; }
+function saveLastEnd(t, free){ try{ localStorage.setItem(LASTEND_KEY, JSON.stringify({t, free:!!free})); }catch(e){} }
+function inPenalty(){
+  const L = loadLastEnd(); if(L.free || !L.t) return false;
+  const d = Date.now() - L.t; return d >= 0 && d < PENALTY_MS;
+}
+function chooseTarget(){
+  if(inPenalty()) return pickWeighted(weightsFor(slices, true), rand53());   // fuori dal mazzo
+  const sig = deckSig(slices);
+  let d = loadDeck();
+  if(!d || d.sig!==sig || d.n.length!==slices.length || d.n.reduce((a,b)=>a+b,0)<=0) d = {sig, n:deckCounts(slices)};   // mazzo nuovo
+  const i = pickWeighted(d.n, rand53());       // una carta a caso tra quelle rimaste
+  d.n[i]--; saveDeck(d);
+  return i;
+}
 const STORE_KEY = "ruota-bancone-slices-v1";
-const CFG_VER = "6";                 // aumenta questo numero quando cambiano le caselle predefinite: tutti i dispositivi le adottano
+const CFG_VER = "8";                 // aumenta questo numero quando cambiano le caselle predefinite: tutti i dispositivi le adottano
 const VER_KEY = "ruota-bancone-cfgver";
 const STATS_KEY = "corner-roulette-stats-v1";
 const TAU = Math.PI*2;
@@ -572,7 +578,6 @@ function loadSlices(){
     const raw = localStorage.getItem(STORE_KEY);
     if(raw){ const p = JSON.parse(raw);
       if(Array.isArray(p) && p.length>=16){
-        if(p.some(x=>!isFinite(x.p))) assignDefaultProbs(p);   // dati salvati prima delle probabilità
         return p;
       } }
   }catch(e){}
@@ -734,7 +739,7 @@ function spin(){
   zoomIn(); inSpin = true; draw();
 
   const n = slices.length, seg = TAU/n;
-  const target = pickWeighted(drawWeights(slices, stats.last ?? -1), rand53());   // estrazione ponderata
+  const target = chooseTarget();   // estrazione: probabilità impostate, ciclo jackpot, penalità 10 s
   const within = 0.15 + rand()*0.7;           // non si ferma mai su una riga
   const a = (target + within)*seg;             // posizione sulla ruota da portare sotto il puntatore
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -791,6 +796,7 @@ function finish(i){
   zoomOut();
   recordSpin(i);
   const s = slices[i];
+  saveLastEnd(Date.now(), s.t==="m" && s.fb);   // parte il timer interno; dopo GIOCO il giro successivo è libero
   const code = (s.t==="b"?"B":"M") + "-" + String(Math.floor(rand()*9000)+1000);
   const time = new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   giri++; saveGiri(); renderLog();
@@ -861,7 +867,6 @@ function pinCheck(){
 const fmt4 = v => v.toFixed(4).replace(".",",");
 const pct = (n,t) => t ? (100*n/t) : 0;
 function openEditor(){
-  if(slices.some(x=>!isFinite(x.p))) assignDefaultProbs(slices);
   const box = $("edRows"); box.innerHTML = "";
   slices.forEach((s,i)=>{
     const row = document.createElement("div"); row.className="ed-row p";
@@ -901,8 +906,8 @@ function renderStats(){
   const T = stats.total, bonusAll = stats.b + stats.j;
   $("statTiles").innerHTML =
     `<div class="tile"><span>Giri totali</span><b>${T}</b><small>&nbsp;</small></div>
-     <div class="tile"><span>Malus</span><b>${stats.m}</b><small>${fmt4(pct(stats.m,T))}% (atteso 70%)</small></div>
-     <div class="tile"><span>Bonus (jackpot incluso)</span><b>${bonusAll}</b><small>${fmt4(pct(bonusAll,T))}% (atteso 30%)</small></div>
+     <div class="tile"><span>Malus</span><b>${stats.m}</b><small>${fmt4(pct(stats.m,T))}%</small></div>
+     <div class="tile"><span>Bonus (jackpot incluso)</span><b>${bonusAll}</b><small>${fmt4(pct(bonusAll,T))}%</small></div>
      <div class="tile"><span>Jackpot</span><b>${stats.j}</b><small>${fmt4(pct(stats.j,T))}%</small></div>`;
   let h = '<tr><th>Casella</th><th>Prob. impostata</th><th>Uscite</th><th>% effettiva</th></tr>';
   const sum = slices.reduce((a,x)=>a+(x.p>0?x.p:0),0) || 1;
@@ -1015,7 +1020,6 @@ let rz; window.addEventListener("resize", ()=>{ clearTimeout(rz); rz = setTimeou
 function start(data){
   if(data && typeof data.giri==="number") giri = data.giri;
   if(data && data.ver===CFG_VER && Array.isArray(data.slices) && data.slices.length>=16) slices = data.slices;
-  if(slices.some(x=>!isFinite(x.p))) assignDefaultProbs(slices);   // stato salvato prima delle probabilità
   if(data && typeof data.rot==="number") rot = data.rot;
   buildBulbs(); renderLog(); draw();
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
