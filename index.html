@@ -455,6 +455,10 @@ canvas#wheelCanvas{transform-origin:50% 50%}
     <table class="tbl" id="statTbl"></table>
     <div class="ed-actions" style="margin-top:10px"><button class="btn" id="stReset" type="button">Azzera statistiche</button></div>
 
+    <div class="ed-sec">Dispositivo</div>
+    <label style="display:flex;gap:12px;align-items:center;font-size:17px;min-height:44px"><input type="checkbox" id="edMaster" style="width:24px;height:24px;accent-color:#d4a64a"> iPad master: invia ogni risultato alla pagina staff</label>
+    <p id="edSyncMsg" style="margin:6px 0 0;color:var(--muted);font-size:14px"></p>
+
     <div class="ed-sec">Caselle e probabilità</div>
     <p style="margin-top:0">Ogni riga è una casella, in ordine sulla ruota. L’etichetta corta compare sulla ruota (max 18 caratteri), il testo completo sulla carta del risultato. La probabilità è in percentuale: il totale deve fare esattamente 100%. Ogni 300 giri ogni casella esce esattamente 300 × probabilità volte (mazzo di carte; il jackpot almeno una). Se salvi modifiche, il mazzo riparte da capo.</p>
     <div class="ed-row p ed-head"><span></span><span>Tipo</span><span>Etichetta ruota</span><span>Testo completo</span><span>Prob. %</span><span>Jackpot</span></div>
@@ -543,13 +547,46 @@ function inPenalty(){
   const d = Date.now() - L.t; return d >= 0 && d < PENALTY_MS;
 }
 function chooseTarget(){
-  if(inPenalty()) return pickWeighted(weightsFor(slices, true), rand53());   // fuori dal mazzo
+  lastPen = inPenalty();
+  if(lastPen) return pickWeighted(weightsFor(slices, true), rand53());   // fuori dal mazzo
   const sig = deckSig(slices);
   let d = loadDeck();
   if(!d || d.sig!==sig || d.n.length!==slices.length || d.n.reduce((a,b)=>a+b,0)<=0) d = {sig, n:deckCounts(slices)};   // mazzo nuovo
   const i = pickWeighted(d.n, rand53());       // una carta a caso tra quelle rimaste
   d.n[i]--; saveDeck(d);
   return i;
+}
+/* ---------- iPad master -> pagina staff (Firebase Realtime Database, API REST) ----------
+   Solo l'iPad con la spunta "iPad master" (Impostazioni) invia i risultati. A ogni giro scrive in
+   <DB_URL>/corner/<SYNC_KEY>/state.json gli ultimi 20 risultati; la pagina staff li legge in tempo reale.
+   DB_URL e SYNC_KEY devono essere identici nella pagina staff. */
+const DB_URL = "https://corner-roulette-default-rtdb.europe-west1.firebasedatabase.app";   // incolla qui l'indirizzo del database, es. "https://corner-roulette-default-rtdb.europe-west1.firebasedatabase.app"
+const SYNC_KEY = "ib37vibgip8q32vt45kas9ls";
+const MASTER_KEY = "corner-roulette-master-v1", RECENT_KEY = "corner-roulette-sync-recent-v1", SYNCMSG_KEY = "corner-roulette-sync-msg-v1";
+let lastPen = false;
+function isMaster(){ try{ return localStorage.getItem(MASTER_KEY)==="1"; }catch(e){ return false; } }
+function setMaster(on){ try{ if(on) localStorage.setItem(MASTER_KEY,"1"); else localStorage.removeItem(MASTER_KEY); }catch(e){} }
+function syncUrl(){ return DB_URL ? DB_URL.replace(/\/+$/,"") + "/corner/" + SYNC_KEY + "/state.json" : ""; }
+function setSyncMsg(t){ try{ localStorage.setItem(SYNCMSG_KEY, t); }catch(e){} renderSyncInfo(); }
+function renderSyncInfo(){
+  const m = document.getElementById("edSyncMsg"); if(!m) return;
+  let last = ""; try{ last = localStorage.getItem(SYNCMSG_KEY) || ""; }catch(e){}
+  if(!DB_URL) m.textContent = "Sincronizzazione non attiva: nel codice manca l'indirizzo del database (DB_URL).";
+  else if(!isMaster()) m.textContent = "Questo iPad non invia i risultati alla pagina staff.";
+  else m.textContent = "Questo iPad invia i risultati alla pagina staff." + (last ? " " + last : "");
+}
+function sendToStaff(s, code){
+  if(!isMaster() || !syncUrl()) return;
+  let recent = []; try{ recent = JSON.parse(localStorage.getItem(RECENT_KEY)) || []; }catch(e){}
+  if(!Array.isArray(recent)) recent = [];
+  const spin = {id: Date.now(), t: s.t, j: !!s.j, s: s.s, f: s.f, code, pen: !!lastPen, giro: giri};
+  recent = [spin, ...recent].slice(0, 20);
+  try{ localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); }catch(e){}
+  try{
+    fetch(syncUrl(), {method:"PUT", body: JSON.stringify({last: spin.id, recent}), keepalive: true})
+      .then(r=> setSyncMsg(r.ok ? "Ultimo invio riuscito alle " + new Date().toLocaleTimeString("it-IT") + "." : "Ultimo invio non riuscito (errore " + r.status + ")."))
+      .catch(()=> setSyncMsg("Ultimo invio non riuscito: nessuna connessione."));
+  }catch(e){}
 }
 const STORE_KEY = "ruota-bancone-slices-v1";
 const CFG_VER = "8";                 // aumenta questo numero quando cambiano le caselle predefinite: tutti i dispositivi le adottano
@@ -801,6 +838,7 @@ function finish(i){
   const time = new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   giri++; saveGiri(); renderLog();
   showResult(s, code, time);
+  sendToStaff(s, code);
   fanfare(s.t==="b");
   if(navigator.vibrate) try{ navigator.vibrate(s.t==="b"?[40,40,80]:[150]); }catch(e){}
 }
@@ -887,6 +925,7 @@ function openEditor(){
     jr.addEventListener("change", countTypes);
   });
   renderStats(); countTypes();
+  $("edMaster").checked = isMaster(); renderSyncInfo();
   $("editor").classList.add("show");
 }
 function readP(i){ const v = parseFloat(String($("ed-p-"+i).value).replace(",", ".")); return isFinite(v) && v>=0 ? v : NaN; }
@@ -973,6 +1012,7 @@ $("cfNo").addEventListener("click", ()=>$("confirmOverlay").classList.remove("sh
 $("cfYes").addEventListener("click", ()=>{ giri = 0; saveGiri(); renderLog(); $("confirmOverlay").classList.remove("show"); });
 $("edCancel").addEventListener("click", ()=>$("editor").classList.remove("show"));
 $("edSave").addEventListener("click", saveEditor);
+$("edMaster").addEventListener("change", ()=>{ setMaster($("edMaster").checked); renderSyncInfo(); });
 $("edExport").addEventListener("click", ()=>{
   // esporta le caselle così come sono ora nell'editor (etichetta, testo completo, tipo, probabilità, jackpot)
   const out = slices.map((x,i)=>({
