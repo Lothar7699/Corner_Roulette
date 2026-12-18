@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#08140f">
+<title>Corner Roulette staff</title>
+<meta name="claude:search" content="Pagina per il personale del bar che mostra in tempo reale il risultato della ruota dei premi girata sull'iPad dei clienti. Un grande riquadro con l'ultimo premio o penitenza, il codice e l'ora, e sotto lo storico degli ultimi giri. Suona a ogni nuovo giro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#08140f;--panel:#12231b;--line:#2c4a3b;--ink:#f4ebe1;--muted:#a8958c;--red:#c3162e;--gold:#d4a64a;--gold-hi:#f2d68e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(ellipse 70% 50% at 50% 0%,#1f4d38 0%,transparent 70%),var(--bg);color:var(--ink);font:16px/1.45 "Barlow",Arial,sans-serif;
+  padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}
+.wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font:800 clamp(26px,4vw,36px)/1.05 "Barlow Condensed",sans-serif;color:var(--gold-hi);letter-spacing:.02em}
+.status{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted)}
+.dot{width:12px;height:12px;border-radius:50%;background:#777}
+.dot.ok{background:#3ccf7a;box-shadow:0 0 8px #3ccf7a}.dot.ko{background:#ff5a6a}
+button{font:700 17px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--gold);background:transparent;color:var(--gold-hi);cursor:pointer}
+button[aria-pressed="true"]{background:var(--gold);color:#1e1206}
+button:focus-visible{outline:2px solid var(--gold-hi);outline-offset:3px}
+.now{border-radius:22px;padding:clamp(20px,4vw,36px);text-align:center;background:var(--panel);border:1px solid var(--line);min-height:42vh;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.now.m{background:linear-gradient(170deg,#d21b34,#7d0a1a);border-color:#ff8090}
+.now.b{background:linear-gradient(170deg,#1c1517,#070506);border-color:var(--gold)}
+.now.j{background:linear-gradient(170deg,#7a5a10,#2a1d05);border-color:var(--gold-hi)}
+.tag{align-self:center;font:800 16px "Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.35)}
+.now.b .tag,.now.j .tag{background:var(--gold);color:#1e1206}
+.label{font:800 clamp(40px,9vw,84px)/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;overflow-wrap:anywhere}
+.now.b .label,.now.j .label{color:var(--gold-hi)}
+.text{font-size:clamp(18px,2.6vw,24px);max-width:40ch;margin:0 auto}
+.meta{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;font:600 clamp(18px,2.4vw,22px) "Barlow Condensed",sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums;border-top:1px dashed rgba(255,255,255,.3);padding-top:12px;margin-top:6px}
+.meta span{opacity:.7;font-weight:500;margin-right:6px}
+.pen{align-self:center;font-size:15px;padding:4px 12px;border-radius:999px;background:rgba(0,0,0,.4);color:#ffd4da}
+.flash{animation:flash 1.2s ease-out}
+@keyframes flash{0%{transform:scale(1.04);box-shadow:0 0 0 6px var(--gold-hi)}100%{transform:none;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+h2{margin:6px 0 0;font:700 20px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:10px 12px}
+li.m{border-left-color:var(--red)}
+li .t{font-variant-numeric:tabular-nums;color:var(--muted)}
+li .s{font:700 20px "Barlow Condensed",sans-serif;overflow-wrap:anywhere}
+li .c{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;font-size:15px}
+.empty{color:var(--muted);text-align:center;padding:16px}
+.setup{background:#3a0c14;border:1px solid #ff8090;border-radius:14px;padding:14px 16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Corner Roulette · staff</h1>
+    <div class="status"><i class="dot" id="dot"></i><span id="conn">Connessione in corso…</span></div>
+    <button id="soundBtn" type="button" aria-pressed="false">Attiva suono</button>
+  </header>
+
+  <p class="setup" id="setup" hidden>Manca l'indirizzo del database: inserisci DB_URL nel codice di questa pagina e della pagina della ruota.</p>
+
+  <section class="now" id="now" aria-live="polite">
+    <div class="tag" id="nowTag">In attesa</div>
+    <div class="label" id="nowLabel">—</div>
+    <p class="text" id="nowText">Il prossimo giro sull'iPad master apparirà qui.</p>
+    <div class="pen" id="nowPen" hidden>Giro ravvicinato (penalità)</div>
+    <div class="meta"><div><span>Codice</span><b id="nowCode">—</b></div><div><span>Ora</span><b id="nowTime">—</b></div><div><span>Giro n.</span><b id="nowGiro">—</b></div></div>
+  </section>
+
+  <h2>Ultimi giri</h2>
+  <ol id="list"></ol>
+  <p class="empty" id="empty">Nessun giro ricevuto.</p>
+</div>
+
+<script>
+{
+/* Stessi valori della pagina della ruota. */
+const DB_URL = "https://corner-roulette-default-rtdb.europe-west1.firebasedatabase.app";   // incolla qui l'indirizzo del database, es. "https://corner-roulette-default-rtdb.europe-west1.firebasedatabase.app"
+const SYNC_KEY = "ib37vibgip8q32vt45kas9ls";
+
+const $ = id => document.getElementById(id);
+const url = DB_URL ? DB_URL.replace(/\/+$/,"") + "/corner/" + SYNC_KEY + "/state.json" : "";
+let lastId = null, first = true, soundOn = false, audio = null, es = null, retry = null;
+
+const hhmm = ms => new Date(ms).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const kind = x => x.j ? "j" : (x.t === "m" ? "m" : "b");
+const tagText = {m:"Malus: ha perso", b:"Bonus: ha vinto", j:"Jackpot!"};
+
+function setConn(ok, text){ $("dot").className = "dot " + (ok ? "ok" : "ko"); $("conn").textContent = text; }
+
+function render(state){
+  const recent = (state && Array.isArray(state.recent)) ? state.recent.filter(x => x && typeof x === "object") : [];
+  const x = recent[0];
+  const now = $("now");
+  if(x){
+    const k = kind(x);
+    now.className = "now " + k;
+    $("nowTag").textContent = tagText[k];
+    $("nowLabel").textContent = String(x.s || "—");
+    $("nowText").textContent = String(x.f || "");
+    $("nowCode").textContent = String(x.code || "—");
+    $("nowTime").textContent = isFinite(x.id) ? hhmm(+x.id) : "—";
+    $("nowGiro").textContent = isFinite(x.giro) ? String(x.giro) : "—";
+    $("nowPen").hidden = !x.pen;
+  }
+  const list = $("list"); list.replaceChildren();
+  recent.slice(1).forEach(r => {
+    const li = document.createElement("li"); li.className = kind(r);
+    const t = document.createElement("span"); t.className = "t"; t.textContent = isFinite(r.id) ? hhmm(+r.id).slice(0,5) : "";
+    const s = document.createElement("span"); s.className = "s"; s.textContent = String(r.s || "—") + (r.pen ? " ·  penalità" : "");
+    const c = document.createElement("span"); c.className = "c"; c.textContent = String(r.code || "");
+    li.append(t, s, c); list.append(li);
+  });
+  $("empty").hidden = recent.length > 1;
+
+  const id = state && state.last;
+  if(id && id !== lastId){
+    if(!first && x){ now.classList.remove("flash"); void now.offsetWidth; now.classList.add("flash"); ding(kind(x)); }
+    lastId = id;
+  }
+  first = false;
+}
+
+async function load(){
+  try{ const r = await fetch(url, {cache:"no-store"}); if(r.ok) render(await r.json()); }catch(e){}
+}
+
+function connect(){
+  if(es) es.close();
+  es = new EventSource(url);
+  es.onopen = () => setConn(true, "Collegato");
+  const onChange = () => { setConn(true, "Collegato · aggiornato alle " + hhmm(Date.now())); load(); };
+  es.addEventListener("put", onChange);
+  es.addEventListener("patch", onChange);
+  es.addEventListener("cancel", () => setConn(false, "Accesso negato dal database: controlla le regole"));
+  es.onerror = () => { setConn(false, "Connessione persa, riprovo…"); clearTimeout(retry); retry = setTimeout(() => { if(es.readyState === 2) connect(); }, 5000); };
+}
+
+function ding(k){
+  if(!soundOn || !audio) return;
+  const notes = k === "m" ? [660, 440] : k === "j" ? [523, 659, 784, 1047, 1319] : [659, 988];
+  notes.forEach((f, i) => {
+    const t = audio.currentTime + i*0.14, o = audio.createOscillator(), g = audio.createGain();
+    o.type = "triangle"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t+0.3);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+0.32);
+  });
+}
+$("soundBtn").addEventListener("click", () => {
+  soundOn = !soundOn;
+  try{ if(!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if(audio.state === "suspended") audio.resume(); }catch(e){ audio = null; }
+  $("soundBtn").setAttribute("aria-pressed", String(soundOn));
+  $("soundBtn").textContent = soundOn ? "Suono attivo" : "Attiva suono";
+  if(soundOn) ding("b");
+});
+
+/* tieni lo schermo acceso */
+async function keepAwake(){ try{ if("wakeLock" in navigator && document.visibilityState === "visible") await navigator.wakeLock.request("screen"); }catch(e){} }
+document.addEventListener("visibilitychange", () => { keepAwake(); if(document.visibilityState === "visible" && url) load(); });
+document.addEventListener("pointerdown", keepAwake, {once:true});
+
+if(!url){ $("setup").hidden = false; setConn(false, "Non configurato"); }
+else { load(); connect(); }
+}
+</script>
+</body>
+</html>
